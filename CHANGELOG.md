@@ -25,3 +25,8 @@ All notable changes to this project will be documented in this file. See [commit
 * Update release workflow to push directly to main ([#3](https://github.com/mirkar/FastApi-Basic-Otel/pull/3)) ([7c85687](https://github.com/mirkar/FastApi-Basic-Otel/commit/7c85687e97148c692525bf5d79f2bd800d90c845))
 
 ## 0.1.1 (2026-12-30)
+
+
+### CI
+
+* Add inital project and workflow to create release pull requests
