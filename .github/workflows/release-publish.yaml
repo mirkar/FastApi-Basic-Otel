@@ -113,7 +113,7 @@ jobs:
           fi
 
           if [ "$BRANCH_VERSION" != "$RELEASE_VERSION" ]; then
-            echo "❌  ERROR: Release branch version ($BRANCH_VERSION) does not match ./semver.yaml version ($RELEASE_VERSION)"
+            echo "❌  ERROR: Release branch version ($BRANCH_VERSION) does not match ./pyproject.toml version ($RELEASE_VERSION)"
             exit 1
           fi
 
