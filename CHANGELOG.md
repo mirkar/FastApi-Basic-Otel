@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.1.3](https://github.com/mirkar/FastApi-Basic-Otel/compare/v0.1.2...v0.1.3) (2026-12-30)
+
+
+### CI
+
+* use GitHub App for release automation ([#5](https://github.com/mirkar/FastApi-Basic-Otel/pull/5)) ([5ebb070](https://github.com/mirkar/FastApi-Basic-Otel/commit/5ebb0703cb8a31f7537d5c9eb3298c3207bae271))
+
 ## [0.1.2](https://github.com/mirkar/FastApi-Basic-Otel/compare/v0.1.1...v0.1.2) (2026-12-30)
 
 
