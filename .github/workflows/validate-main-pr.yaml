@@ -1,0 +1,265 @@
+name: "🛂 Validate PR Policies"
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited, labeled, unlabeled]
+    branches:
+      - main
+
+permissions:
+  contents: read
+  pull-requests: write
+  deployments: read
+
+jobs:
+  validate-pr-policy:
+    name: "🚦 Validate PR Policy"
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: "⚖️ Validate mixed PR policy"
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "Validating PR targeting main..."
+          echo "Title: $PR_TITLE"
+          echo "Head branch: $PR_HEAD_REF"
+          PR_LABELS_JSON=$(gh pr view "$PR_NUMBER" --repo "$GH_REPO" --json labels --jq '[.labels[].name]')
+          echo "Labels: $PR_LABELS_JSON"
+
+
+          IS_RELEASE_BRANCH=0
+          IS_RELEASE_TITLE=0
+          HAS_RELEASE_LABEL=0
+
+          if [[ "$PR_HEAD_REF" =~ ^release/v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$ ]]; then
+            IS_RELEASE_BRANCH=1
+          fi
+
+          if [[ "$PR_TITLE" =~ ^chore\(release\):\ v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$ ]]; then
+            IS_RELEASE_TITLE=1
+          fi
+
+          if echo "$PR_LABELS_JSON" | jq -e 'index("release")' >/dev/null; then
+            HAS_RELEASE_LABEL=1
+          fi
+          #echo "$PR_LABELS_JSON" | grep -q '"release"' && HAS_RELEASE_LABEL=1 || true
+
+          echo "IS_RELEASE_BRANCH=$IS_RELEASE_BRANCH"
+          echo "IS_RELEASE_TITLE=$IS_RELEASE_TITLE"
+          echo "HAS_RELEASE_LABEL=$HAS_RELEASE_LABEL"
+
+          RELEASE_SIGNAL_COUNT=$((IS_RELEASE_BRANCH + IS_RELEASE_TITLE + HAS_RELEASE_LABEL))
+
+          if [[ "$RELEASE_SIGNAL_COUNT" -eq 0 ]]; then
+            echo -e "\033[1;32mNormal PR detected. Validation passed.\033[0m"
+            exit 0
+          fi
+
+          echo "Release-like PR detected. Enforcing full release policy..."
+
+          FAIL=0
+
+          if [[ "$IS_RELEASE_BRANCH" -ne 1 ]]; then
+            echo "::error title=Invalid release branch::Release PR head branch must match release/vX.Y.Z"
+            FAIL=1
+          fi
+
+          if [[ "$IS_RELEASE_TITLE" -ne 1 ]]; then
+            echo "::error title=Invalid release title::Release PR title must match 'chore(release): vX.Y.Z'"
+            FAIL=1
+          fi
+
+          if [[ "$HAS_RELEASE_LABEL" -ne 1 ]]; then
+            echo "::error title=Missing release label::Release PR must include the 'release' label"
+            FAIL=1
+          fi
+
+          if [[ "$FAIL" -ne 0 ]]; then
+            echo "PR contains release markers but does not satisfy full release policy."
+            exit 1
+          fi
+
+          echo "Valid release PR detected. Validation passed."
+
+      - name: "⛔ Verify PR Validity"
+        if: contains(github.event.pull_request.labels.*.name, 'invalidated-by-release')
+        run: |
+          echo "::error::This PR is invalid because a newer Release PR is currently active."
+          exit 1
+
+      - name: "🚫 Fail if any open Release PR already exists"
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          RELEASE_PR_COUNT=$(gh pr list \
+            --repo "$GH_REPO" \
+            --base main \
+            --state open \
+            --label release \
+            --json number \
+            --jq '[.[] | select(.number != ${{ github.event.pull_request.number }})] | length')
+          # The above command lists open PRs targeting main with the release label,
+          # excluding the current PR being evaluated, and counts them. If the count is greater than 0,
+          # it means there is already an active Release PR.
+          # Note: We exclude the current PR from the count to allow for the scenario where the current PR is itself a Release PR.
+
+
+          if [ "$RELEASE_PR_COUNT" -gt 0 ]; then
+            echo "An active Release PR was found! Labeling this PR as invalid."
+            # Label the current PR that was just opened
+            gh pr edit ${{ github.event.pull_request.number }} --add-label "invalidated-by-release"
+            echo "::error title=Existing release PR detected::There is already an open release PR targeting main. This PR has been labeled as invalidated-by-release."
+            echo "Close or merge the existing release PR before creating a new one."
+            gh pr list --repo "$GH_REPO" --base main --state open --label release
+            exit 1
+          else
+            echo "No active Release PR found. Proceeding normally."
+          fi
+
+
+      - name: "📝 Validate Conventional Commit Title"
+        id: regex_check
+        uses: actions/github-script@v8
+        with:
+          script: |
+            // Define ANSI text styles
+            const red = '\u001b[31m';
+            const green = '\u001b[32m';
+            const yellow = '\u001b[33m';
+            const blue = '\u001b[34m';
+            const bold = '\u001b[1m';
+            const reset = '\u001b[0m';
+            const title = context.payload.pull_request.title;
+            core.setOutput('title', title);
+            const regex = /^(feat|fix|docs|style|refactor|test|build|ci|chore)(\(.+\))?!?: .+$/;
+            if (!regex.test(title)) {
+              core.warning(`${yellow}⚠️ PR title does not follow Conventional Commits format.${reset}`);
+              core.info(`${blue}Expected format:${reset} <type>[(scope)][!]: <description>`);
+              core.info(`${blue}Where:${reset}`);
+              core.info(`${bold}${blue}- type:${reset} feat, fix, docs, style, refactor, test, build, ci, chore`);
+              core.info(`${bold}${blue}- scope:${reset} optional, describes the section of the codebase`);
+              core.info(`${bold}${blue}- description:${reset} brief summary of the change`);
+              core.info(`${bold}${blue}- !:${reset} optional, indicates a breaking change`);
+              core.info(`${bold}${blue}Example:${reset} feat(auth)!: add new login method`);
+              core.setFailed(`Invalid PR title: "${title}". Must match Conventional Commits format.`);
+            } else {
+              core.info(`${green}✅ PR title is valid: "${title}"${reset}`);
+            }
+
+      - name: "✅ Update PR Title Summary on Success"
+        if: success()
+        env:
+          PR_TITLE: ${{ steps.regex_check.outputs.title }}
+        run: |
+          printf '### ✅ PR title is valid: "%s"\n' "$PR_TITLE" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: "❌ Update PR Title Summary on Failure"
+        if: failure() && steps.regex_check.outcome == 'failure'
+        env:
+          PR_TITLE: ${{ steps.regex_check.outputs.title }}
+        run: |
+          printf '### ❌ PR title is invalid: "%s"\n' "$PR_TITLE" >> "$GITHUB_STEP_SUMMARY"
+          echo "Please update the PR title to follow the Conventional Commits format." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: "❌ Update Policy Failure Summary"
+        if: failure() && steps.regex_check.outcome != 'failure'
+        run: |
+          echo "### ❌ PR policy validation failed" >> "$GITHUB_STEP_SUMMARY"
+          echo "Check the failed step's logs for details." >> "$GITHUB_STEP_SUMMARY"
+
+
+      # - name: "⛔ Check deployment status for PR HEAD"
+      #   uses: actions/github-script@v8
+      #   with:
+      #     script: |
+      #       const headRef = context.payload.pull_request.head.ref;
+      #       if (/^release\/v\d+\.\d+\.\d+([-.][0-9A-Za-z.-]+)?$/.test(headRef)) {
+      #         core.info(`Skipping deployment check: head branch '${headRef}' is a release branch.`);
+      #         return;
+      #       }
+
+      #       const sha = context.payload.pull_request.head.sha;
+      #       const targetEnvs = ['SBX', 'ADT']; // Must match exact GitHub Environment names
+      #       const commentMarker = '<!-- sbx-adt-deployment-check -->';
+      #       const deployWorkflowFile = 'deploy-sandbox-env.yaml';
+      #       const deployUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/workflows/${deployWorkflowFile}`;
+      #       let deployedEnv = null;
+
+      #       for (const env of targetEnvs) {
+      #         const { data: deployments } = await github.rest.repos.listDeployments({
+      #           owner: context.repo.owner,
+      #           repo: context.repo.repo,
+      #           sha: sha,
+      #           environment: env,
+      #         });
+
+      #         for (const deployment of deployments) {
+      #           const { data: statuses } = await github.rest.repos.listDeploymentStatuses({
+      #             owner: context.repo.owner,
+      #             repo: context.repo.repo,
+      #             deployment_id: deployment.id,
+      #           });
+
+      #           // statuses[0] is the most recent status for that deployment
+      #           if (statuses.length > 0 && statuses[0].state === 'success') {
+      #             deployedEnv = env;
+      #             break;
+      #           }
+      #         }
+      #         if (deployedEnv) break;
+      #       }
+
+      #       if (deployedEnv) {
+      #         core.info(`✅ Latest commit ${sha} from ${headRef} is successfully deployed to ${deployedEnv}.`);
+      #       } else {
+      #         core.setFailed(`❌ Latest commit ${sha} from ${headRef} has not been deployed to SBX or ADT. Deploy this branch first, then re-run this check.`);
+      #       }
+
+      #       const { data: comments } = await github.rest.issues.listComments({
+      #         owner: context.repo.owner,
+      #         repo: context.repo.repo,
+      #         issue_number: context.payload.pull_request.number,
+      #       });
+      #       const existingComment = comments.find(comment => comment.body?.includes(commentMarker));
+
+      #       if (!deployedEnv) {
+      #         const body = `${commentMarker}\n### ❌ Deployment Required Before Merging\n` +
+      #           `The latest commit (\`${sha.substring(0, 7)}\`) from \`${headRef}\` has not been deployed to **SBX** or **ADT**.\n\n` +
+      #           `**Next steps:**\n` +
+      #           `1. Run the [Deployment Workflow](${deployUrl}) from your branch (\`${headRef}\`) targeting **SBX** or **ADT** using non dry run mode.\n` +
+      #           `2. Once the deployment succeeds, manually re-run this check if needed.`;
+
+      #         if (existingComment) {
+      #           await github.rest.issues.updateComment({
+      #             owner: context.repo.owner,
+      #             repo: context.repo.repo,
+      #             comment_id: existingComment.id,
+      #             body,
+      #           });
+      #         } else {
+      #           await github.rest.issues.createComment({
+      #             owner: context.repo.owner,
+      #             repo: context.repo.repo,
+      #             issue_number: context.payload.pull_request.number,
+      #             body,
+      #           });
+      #         }
+      #       } else if (existingComment) {
+      #         const body = `${commentMarker}\n### ✅ Deployment Verified\n` +
+      #           `Latest commit (\`${sha.substring(0, 7)}\`) from \`${headRef}\` has been successfully deployed to **${deployedEnv}**. You are cleared to merge assuming the successful deployment has passed verification checks!`;
+
+      #         await github.rest.issues.updateComment({
+      #           owner: context.repo.owner,
+      #           repo: context.repo.repo,
+      #           comment_id: existingComment.id,
+      #           body,
+      #         });
+      #       }
+
+
