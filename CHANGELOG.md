@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.1.6](https://github.com/mirkar/FastApi-Basic-Otel/compare/v0.1.5...v0.1.6) (2026-12-31)
+
+
+### Features
+
+* main.py now is the simplest FastAPI app ([#12](https://github.com/mirkar/FastApi-Basic-Otel/pull/12)) ([913a66b](https://github.com/mirkar/FastApi-Basic-Otel/commit/913a66bd99ed429b33eb248d4da375fe641797bc))
+
+
+### Build System
+
+* add fastapi[standard] dependencies ([#11](https://github.com/mirkar/FastApi-Basic-Otel/pull/11)) ([cde2c12](https://github.com/mirkar/FastApi-Basic-Otel/commit/cde2c12cc1d2c336da861184309583d67e2bedfe))
+
 ## [0.1.5](https://github.com/mirkar/FastApi-Basic-Otel/compare/v0.1.4...v0.1.5) (2026-12-31)
 
 
