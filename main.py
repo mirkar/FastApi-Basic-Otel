@@ -7,6 +7,7 @@ from opentelemetry.sdk.logs import LoggerProvider
 from opentelemetry.sdk.logs.export import (
     BatchLogRecordProcessor,
     ConsoleLogRecordExporter,
+    SimpleLogRecordProcessor,
 )
 from opentelemetry.sdk.resources import Resource
 
@@ -17,9 +18,9 @@ resource = Resource.create({"service.name": "basic-fastapi-otel"})
 logger_provider = LoggerProvider(resource=resource)
 set_logger_provider(logger_provider)
 #logger_provider.add_log_record_processor(BatchLogRecordProcessor(OTLPLogExporter()))
-logger_provider.add_log_record_processor(BatchLogRecordProcessor(ConsoleLogRecordExporter()))
+logger_provider.add_log_record_processor(SimpleLogRecordProcessor(ConsoleLogRecordExporter()))
 
-# 3 Bridge Python's standard logging to OpenTelemetry 
+# 3 Bridge Python's standard logging to OpenTelemetry
 LoggingInstrumentor().instrument(log_handler_level=logging.INFO)
 logging.getLogger().setLevel(logging.INFO)
 
