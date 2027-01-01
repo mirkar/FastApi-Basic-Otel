@@ -6,5 +6,6 @@ readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
     "fastapi[standard]>=0.170.8",
+    "opentelemetry-instrumentation-fastapi>=0.67b2",
     "opentelemetry-instrumentation-logging>=0.67b2",
 ]
