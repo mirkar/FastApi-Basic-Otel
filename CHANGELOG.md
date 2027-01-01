@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.1.9](https://github.com/mirkar/FastApi-Basic-Otel/compare/v0.1.8...v0.1.9) (2027-01-01)
+
+
+### Features
+
+* add OpenTelemetry tracing and log correlation ([#19](https://github.com/mirkar/FastApi-Basic-Otel/pull/19)) ([efeff77](https://github.com/mirkar/FastApi-Basic-Otel/commit/efeff77661bc1d79c17e342a605546eabb7aa5c8))
+
 ## [0.1.8](https://github.com/mirkar/FastApi-Basic-Otel/compare/v0.1.7...v0.1.8) (2027-01-01)
 
 
