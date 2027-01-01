@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.1.8](https://github.com/mirkar/FastApi-Basic-Otel/compare/v0.1.7...v0.1.8) (2027-01-01)
+
+
+### Features
+
+* Use SimpleLogRecordProcessor ([#17](https://github.com/mirkar/FastApi-Basic-Otel/pull/17)) ([bfaa53d](https://github.com/mirkar/FastApi-Basic-Otel/commit/bfaa53ddeaea3de1cbabaf435e1f090cfea07689))
+
 ## [0.1.7](https://github.com/mirkar/FastApi-Basic-Otel/compare/v0.1.6...v0.1.7) (2027-01-01)
 
 
